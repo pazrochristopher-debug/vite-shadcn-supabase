@@ -1,8 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import react from "@vitejs/plugin-react";
 import { build } from "esbuild";
 import { defineConfig, loadEnv } from "vite";
+
+const OUT_DIR = path.resolve(__dirname, "node_modules/.api-dev");
 
 function apiDev() {
   return {
@@ -15,17 +18,17 @@ function apiDev() {
         const file = [base + ".ts", base + ".js"].find((f) => fs.existsSync(f));
         if (!file) return next();
         try {
-          const out = await build({
+          fs.mkdirSync(OUT_DIR, { recursive: true });
+          const outFile = path.join(OUT_DIR, `${name}-${Date.now()}.mjs`);
+          await build({
             entryPoints: [file],
             bundle: true,
             platform: "node",
             format: "esm",
-            write: false,
+            outfile: outFile,
             external: ["@supabase/supabase-js"],
           });
-          const mod = await import(
-            `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`
-          );
+          const mod = await import(pathToFileURL(outFile).href);
           await mod.default(req, res);
         } catch (err) {
           res.statusCode = 500;
